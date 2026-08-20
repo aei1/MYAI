@@ -13,17 +13,24 @@
 
 <div id="lock-screen" class="lock-screen hidden">
   <div class="lock-box">
-    <h2>🔒 ใส่รหัสผ่าน</h2>
+    <h2>🔒 เข้าสู่ระบบ</h2>
     <p class="lock-hint">ข้อมูลนี้เก็บอยู่ในเบราว์เซอร์ของคุณเท่านั้น</p>
-    <input type="password" id="lock-input" placeholder="รหัสผ่าน" autocomplete="off">
-    <button id="lock-submit">ปลดล็อก</button>
-    <p id="lock-error" class="lock-error hidden">รหัสผ่านไม่ถูกต้อง</p>
+    <input type="text" id="lock-username" placeholder="ชื่อผู้ใช้" autocomplete="username">
+    <input type="password" id="lock-input" placeholder="รหัสผ่าน" autocomplete="current-password">
+    <button id="lock-submit">เข้าสู่ระบบ</button>
+    <p id="lock-error" class="lock-error hidden">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</p>
   </div>
 </div>
 
 <div id="app" class="hidden">
   <header class="topbar">
-    <h1>📒 บันทึกของฉัน</h1>
+    <div class="topbar-top">
+      <h1>📒 บันทึกของฉัน</h1>
+      <div class="topbar-user">
+        <span id="current-user-label"></span>
+        <button id="logout-btn" class="btn-secondary">ออกจากระบบ</button>
+      </div>
+    </div>
     <nav class="tabs">
       <button class="tab-btn active" data-tab="notes">📚 การเรียน</button>
       <button class="tab-btn" data-tab="finance">💰 การเงิน</button>
@@ -100,13 +107,9 @@
       </div>
 
       <div class="settings-block">
-        <h3>รหัสผ่านล็อกหน้าเว็บ</h3>
-        <p class="settings-desc">ตั้งรหัสผ่านเพื่อกันคนอื่นเปิดดูข้อมูลบนอุปกรณ์นี้ (เป็นการล็อกฝั่งหน้าจอเท่านั้น ไม่ได้เข้ารหัสข้อมูลจริง — เว็บที่โฮสต์บน GitHub Pages ยังเป็นสาธารณะ ใครมีลิงก์ก็เข้าถึงไฟล์ได้ถ้ารู้วิธี ห้ามใช้กับข้อมูลอ่อนไหวมากๆ)</p>
-        <div class="settings-actions">
-          <input type="password" id="new-pass" placeholder="ตั้งรหัสผ่านใหม่">
-          <button id="set-pass-btn" class="btn-secondary">บันทึกรหัสผ่าน</button>
-          <button id="remove-pass-btn" class="btn-danger">ยกเลิกรหัสผ่าน</button>
-        </div>
+        <h3>บัญชีผู้ใช้ (สำหรับหน้าล็อกอิน)</h3>
+        <p class="settings-desc">รองรับ 2 บัญชี ใช้ข้อมูล (บันทึกเรียน/การเงิน) ร่วมกัน ต่างกันแค่ชื่อผู้ใช้/รหัสผ่านที่ใช้เข้าเว็บ เป็นการล็อกฝั่งหน้าจอเท่านั้น ไม่ได้เข้ารหัสข้อมูลจริง — เว็บที่โฮสต์บน GitHub Pages ยังเป็นสาธารณะ ห้ามใช้กับข้อมูลอ่อนไหวมากๆ</p>
+        <div id="account-list"></div>
       </div>
 
       <div class="settings-block danger-zone">
@@ -159,6 +162,22 @@
     <div class="modal-actions">
       <button id="tx-cancel-btn" class="btn-secondary">ยกเลิก</button>
       <button id="tx-save-btn" class="btn-primary">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- ACCOUNT EDIT MODAL -->
+<div id="account-modal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="account-modal-title">แก้ไขบัญชี</h3>
+    <input type="hidden" id="account-slot">
+    <label>ชื่อผู้ใช้</label>
+    <input type="text" id="account-username" placeholder="ชื่อผู้ใช้" autocomplete="off">
+    <label>รหัสผ่านใหม่</label>
+    <input type="password" id="account-password" placeholder="เว้นว่างถ้าไม่เปลี่ยนรหัสผ่าน" autocomplete="new-password">
+    <div class="modal-actions">
+      <button id="account-cancel-btn" class="btn-secondary">ยกเลิก</button>
+      <button id="account-save-btn" class="btn-primary">บันทึก</button>
     </div>
   </div>
 </div>

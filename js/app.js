@@ -2,7 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'myrecords_data_v1';
-  const LOCK_KEY = 'myrecords_lock_v1';
+  const ACCOUNTS_KEY = 'myrecords_accounts_v1';
+  const SESSION_KEY = 'myrecords_session_user';
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -43,32 +44,134 @@
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
-  // ---------- Lock screen ----------
+  // ---------- Accounts / login ----------
+  function loadAccounts() {
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed) && parsed.length === 2) return parsed;
+    } catch (e) { /* fall through to reseed */ }
+    return null;
+  }
+
+  function saveAccounts(accounts) {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  }
+
+  async function seedAccountsIfNeeded() {
+    let accounts = loadAccounts();
+    if (accounts) return accounts;
+    accounts = [
+      { slot: 1, username: 'aei', hash: await sha256('2004') },
+      { slot: 2, username: 'buddy', hash: await sha256('5678') }
+    ];
+    saveAccounts(accounts);
+    return accounts;
+  }
+
+  function findAccount(accounts, username) {
+    const u = username.trim().toLowerCase();
+    return accounts.find(a => a.username.toLowerCase() === u);
+  }
+
   async function initLock() {
-    const hash = localStorage.getItem(LOCK_KEY);
+    const accounts = await seedAccountsIfNeeded();
     const lockScreen = document.getElementById('lock-screen');
     const app = document.getElementById('app');
-    if (!hash) {
-      app.classList.remove('hidden');
+
+    const sessionUser = sessionStorage.getItem(SESSION_KEY);
+    if (sessionUser && findAccount(accounts, sessionUser)) {
+      showApp(sessionUser);
       return;
     }
+
     lockScreen.classList.remove('hidden');
-    const input = document.getElementById('lock-input');
+    const userInput = document.getElementById('lock-username');
+    const passInput = document.getElementById('lock-input');
     const err = document.getElementById('lock-error');
-    document.getElementById('lock-submit').addEventListener('click', tryUnlock);
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
-    async function tryUnlock() {
-      const h = await sha256(input.value);
-      if (h === hash) {
+    document.getElementById('lock-submit').addEventListener('click', tryLogin);
+    [userInput, passInput].forEach(el => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryLogin(); }));
+
+    async function tryLogin() {
+      const currentAccounts = loadAccounts() || accounts;
+      const account = findAccount(currentAccounts, userInput.value);
+      const h = await sha256(passInput.value);
+      if (account && h === account.hash) {
+        err.classList.add('hidden');
         lockScreen.classList.add('hidden');
-        app.classList.remove('hidden');
+        showApp(account.username);
       } else {
         err.classList.remove('hidden');
-        input.value = '';
-        input.focus();
+        passInput.value = '';
+        passInput.focus();
       }
     }
-    input.focus();
+    userInput.focus();
+  }
+
+  function showApp(username) {
+    sessionStorage.setItem(SESSION_KEY, username);
+    document.getElementById('current-user-label').textContent = `👤 ${username}`;
+    document.getElementById('app').classList.remove('hidden');
+    renderAccounts();
+  }
+
+  function logout() {
+    sessionStorage.removeItem(SESSION_KEY);
+    location.reload();
+  }
+
+  function renderAccounts() {
+    const accounts = loadAccounts();
+    if (!accounts) return;
+    const list = document.getElementById('account-list');
+    list.innerHTML = accounts.map(a => `
+      <div class="account-card">
+        <div><span class="account-slot-label">บัญชี ${a.slot}</span><span class="account-username">${escapeHtml(a.username)}</span></div>
+        <button class="btn-secondary edit-account" data-slot="${a.slot}">แก้ไข</button>
+      </div>
+    `).join('');
+    list.querySelectorAll('.edit-account').forEach(b => b.addEventListener('click', () => openAccountModal(Number(b.dataset.slot))));
+  }
+
+  function openAccountModal(slot) {
+    const accounts = loadAccounts();
+    const account = accounts.find(a => a.slot === slot);
+    document.getElementById('account-slot').value = slot;
+    document.getElementById('account-modal-title').textContent = `แก้ไขบัญชี ${slot}`;
+    document.getElementById('account-username').value = account ? account.username : '';
+    document.getElementById('account-password').value = '';
+    document.getElementById('account-modal').classList.remove('hidden');
+    document.getElementById('account-username').focus();
+  }
+
+  function closeAccountModal() {
+    document.getElementById('account-modal').classList.add('hidden');
+  }
+
+  async function saveAccount() {
+    const slot = Number(document.getElementById('account-slot').value);
+    const username = document.getElementById('account-username').value.trim();
+    const newPassword = document.getElementById('account-password').value;
+    if (!username) { toast('กรุณากรอกชื่อผู้ใช้'); return; }
+
+    const accounts = loadAccounts();
+    const other = accounts.find(a => a.slot !== slot);
+    if (other && other.username.toLowerCase() === username.toLowerCase()) {
+      toast('ชื่อผู้ใช้นี้ถูกใช้กับอีกบัญชีแล้ว');
+      return;
+    }
+    const account = accounts.find(a => a.slot === slot);
+    account.username = username;
+    if (newPassword) account.hash = await sha256(newPassword);
+    saveAccounts(accounts);
+    closeAccountModal();
+    renderAccounts();
+    if (sessionStorage.getItem(SESSION_KEY)) {
+      sessionStorage.setItem(SESSION_KEY, account.username);
+      document.getElementById('current-user-label').textContent = `👤 ${account.username}`;
+    }
+    toast('บันทึกบัญชีเรียบร้อย');
   }
 
   // ---------- Tabs ----------
@@ -329,20 +432,6 @@
     reader.readAsText(file);
   }
 
-  async function setPassword() {
-    const val = document.getElementById('new-pass').value;
-    if (!val) { toast('กรุณากรอกรหัสผ่าน'); return; }
-    const hash = await sha256(val);
-    localStorage.setItem(LOCK_KEY, hash);
-    document.getElementById('new-pass').value = '';
-    toast('ตั้งรหัสผ่านแล้ว จะมีผลครั้งถัดไปที่เปิดหน้าเว็บ');
-  }
-
-  function removePassword() {
-    localStorage.removeItem(LOCK_KEY);
-    toast('ยกเลิกรหัสผ่านแล้ว');
-  }
-
   function clearAll() {
     if (!confirm('ยืนยันลบข้อมูลทั้งหมด? การกระทำนี้ย้อนกลับไม่ได้')) return;
     if (!confirm('ยืนยันอีกครั้ง: ข้อมูลทั้งหมดจะหายถาวรถ้าไม่มีไฟล์สำรอง')) return;
@@ -373,11 +462,13 @@
       if (e.target.files[0]) importData(e.target.files[0]);
       e.target.value = '';
     });
-    document.getElementById('set-pass-btn').addEventListener('click', setPassword);
-    document.getElementById('remove-pass-btn').addEventListener('click', removePassword);
     document.getElementById('clear-all-btn').addEventListener('click', clearAll);
 
-    [document.getElementById('note-modal'), document.getElementById('tx-modal')].forEach(modal => {
+    document.getElementById('logout-btn').addEventListener('click', logout);
+    document.getElementById('account-cancel-btn').addEventListener('click', closeAccountModal);
+    document.getElementById('account-save-btn').addEventListener('click', saveAccount);
+
+    [document.getElementById('note-modal'), document.getElementById('tx-modal'), document.getElementById('account-modal')].forEach(modal => {
       modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
     });
   }
