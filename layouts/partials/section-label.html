@@ -1,0 +1,4 @@
+{{- if eq . "english" -}}ພາສາອັງກິດ
+{{- else if eq . "chinese" -}}ພາສາຈີນ
+{{- else -}}{{ . | humanize }}
+{{- end -}}

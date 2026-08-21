@@ -1,0 +1,79 @@
+{{ define "main" }}
+{{ $section := .Section }}
+<div class="section-hero">
+  <span class="section-hero-icon">{{ .Params.icon }}</span>
+  <h1 class="section-hero-title">{{ .Title }}</h1>
+</div>
+
+{{ $vocab := sort (where (where site.RegularPages "Type" "vocabulary") "Section" $section) "Date" "desc" }}
+{{ $grammar := sort (where (where site.RegularPages "Type" "grammar") "Section" $section) "Date" "desc" }}
+{{ $phrases := sort (where (where site.RegularPages "Type" "phrases") "Section" $section) "Date" "desc" }}
+{{ $progressPages := sort (where (where site.RegularPages "Type" "progress") "Section" $section) "Date" "desc" }}
+{{ $data := index hugo.Data (printf "progress-%s" $section) }}
+
+<section class="content-part" id="vocabulary">
+  <h2 class="part-heading">ຄຳສັບໃໝ່ <span class="part-count">({{ len $vocab }})</span></h2>
+  {{ range $vocab }}
+    <article class="item-row">
+      <a href="{{ .RelPermalink }}" class="item-title">{{ .Title }}</a>
+      <p class="item-sub">{{ .Params.meaning }}</p>
+      {{ if .Params.tags }}
+      <div class="tag-list">{{ range .Params.tags }}<a href="{{ "/tags/" | relURL }}{{ . | urlize }}/" class="tag">#{{ . }}</a>{{ end }}</div>
+      {{ end }}
+    </article>
+  {{ else }}
+    <p class="empty-hint">ຍັງບໍ່ມີຄຳສັບ</p>
+  {{ end }}
+</section>
+
+<section class="content-part" id="grammar">
+  <h2 class="part-heading">ໄວຍະກອນ <span class="part-count">({{ len $grammar }})</span></h2>
+  {{ range $grammar }}
+    <article class="item-row">
+      <a href="{{ .RelPermalink }}" class="item-title">{{ .Title }}</a>
+      <p class="item-sub">{{ .Params.structure }} · <span class="level-badge">{{ .Params.level }}</span></p>
+      {{ if .Params.tags }}
+      <div class="tag-list">{{ range .Params.tags }}<a href="{{ "/tags/" | relURL }}{{ . | urlize }}/" class="tag">#{{ . }}</a>{{ end }}</div>
+      {{ end }}
+    </article>
+  {{ else }}
+    <p class="empty-hint">ຍັງບໍ່ມີໄວຍະກອນ</p>
+  {{ end }}
+</section>
+
+<section class="content-part" id="phrases">
+  <h2 class="part-heading">ປະໂຫຍກໃຊ້ບ່ອຍ <span class="part-count">({{ len $phrases }})</span></h2>
+  {{ range $phrases }}
+    <article class="item-row">
+      <a href="{{ .RelPermalink }}" class="item-title">{{ .Title }}</a>
+      <p class="item-sub">{{ .Params.meaning }} · <span class="level-badge">{{ .Params.situation }}</span></p>
+      {{ if .Params.tags }}
+      <div class="tag-list">{{ range .Params.tags }}<a href="{{ "/tags/" | relURL }}{{ . | urlize }}/" class="tag">#{{ . }}</a>{{ end }}</div>
+      {{ end }}
+    </article>
+  {{ else }}
+    <p class="empty-hint">ຍັງບໍ່ມີປະໂຫຍກ</p>
+  {{ end }}
+</section>
+
+<section class="content-part" id="progress">
+  <h2 class="part-heading">ຄວາມຄືບໜ້າ</h2>
+  <div class="progress-stats">
+    <div class="stat-box"><span class="stat-num">{{ add (add (len $vocab) (len $grammar)) (len $phrases) }}</span><span class="stat-label">ບົດທັງໝົດ</span></div>
+    <div class="stat-box"><span class="stat-num">🔥 {{ $data.streak_current }}</span><span class="stat-label">Streak ປັດຈຸບັນ</span></div>
+    <div class="stat-box"><span class="stat-num">{{ $data.streak_max }}</span><span class="stat-label">Streak ສູງສຸດ</span></div>
+  </div>
+  <p class="goal-line"><strong>ເປົ້າໝາຍອາທິດ:</strong> {{ $data.weekly_goal }}</p>
+  <p class="goal-line"><strong>ເປົ້າໝາຍເດືອນ:</strong> {{ $data.monthly_goal }}</p>
+
+  <h3 class="reflection-heading">ບັນທຶກສະທ້ອນຄິດ</h3>
+  {{ range $progressPages }}
+    <article class="item-row">
+      <p class="item-title">{{ .Title }} <span class="item-meta">· {{ .Date.Format "2006-01-02" }}</span></p>
+      <div class="item-body">{{ .Content }}</div>
+    </article>
+  {{ else }}
+    <p class="empty-hint">ຍັງບໍ່ມີບັນທຶກສະທ້ອນຄິດ</p>
+  {{ end }}
+</section>
+{{ end }}

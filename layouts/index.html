@@ -1,0 +1,54 @@
+{{ define "main" }}
+{{ $allEntries := where site.RegularPages "Type" "in" (slice "vocabulary" "grammar" "phrases") }}
+{{ $langSections := slice "english" "chinese" }}
+
+<section class="lang-cards">
+  {{ range $langSections }}
+    {{ $section := . }}
+    {{ $page := site.GetPage $section }}
+    {{ if $page }}
+      {{ $count := len (where $allEntries "Section" $section) }}
+      {{ $data := index hugo.Data (printf "progress-%s" $section) }}
+      <a href="{{ $page.RelPermalink }}" class="lang-card">
+        <span class="lang-card-icon">{{ $page.Params.icon }}</span>
+        <h2 class="lang-card-title">{{ $page.Title }}</h2>
+        <p class="lang-card-meta">{{ $count }} ບົດ · 🔥 {{ $data.streak_current }} ມື້ຕິດຕໍ່ກັນ</p>
+      </a>
+    {{ end }}
+  {{ end }}
+</section>
+
+<section class="summary-row">
+  {{ $now := now }}
+  {{ $weekAgo := $now.AddDate 0 0 -7 }}
+  {{ $thisWeek := where $allEntries "Date" "ge" $weekAgo }}
+  {{ $enData := index hugo.Data "progress-english" }}
+  {{ $zhData := index hugo.Data "progress-chinese" }}
+  {{ $maxStreak := $enData.streak_max }}
+  {{ if gt $zhData.streak_max $maxStreak }}{{ $maxStreak = $zhData.streak_max }}{{ end }}
+  <div class="summary-card">
+    <span class="summary-num">{{ len $allEntries }}</span>
+    <span class="summary-label">ບົດທັງໝົດ</span>
+  </div>
+  <div class="summary-card">
+    <span class="summary-num">{{ len $thisWeek }}</span>
+    <span class="summary-label">ບົດອາທິດນີ້</span>
+  </div>
+  <div class="summary-card">
+    <span class="summary-num">{{ $maxStreak }}</span>
+    <span class="summary-label">Streak ສູງສຸດ</span>
+  </div>
+</section>
+
+<section class="content-part">
+  <h2 class="part-heading">ບົດຫລ້າສຸດ</h2>
+  {{ range first 8 (sort $allEntries "Date" "desc") }}
+    <article class="item-row">
+      <a href="{{ .RelPermalink }}" class="item-title">{{ .Title }}</a>
+      <span class="item-meta">{{ partial "section-label.html" .Section }} · {{ partial "type-label.html" .Type }} · {{ .Date.Format "2006-01-02" }}</span>
+    </article>
+  {{ else }}
+    <p class="empty-hint">ຍັງບໍ່ມີບົດບັນທຶກ</p>
+  {{ end }}
+</section>
+{{ end }}
