@@ -1,8 +1,0 @@
-{{ define "main" }}
-<h1 class="single-title">ໝວດໝູ່ / Tags ທັງໝົດ</h1>
-<div class="tag-list tag-cloud">
-{{ range .Data.Terms.Alphabetical }}
-  <a href="{{ .Page.RelPermalink }}" class="tag">#{{ .Term }} <span class="tag-count">{{ .Count }}</span></a>
-{{ end }}
-</div>
-{{ end }}
