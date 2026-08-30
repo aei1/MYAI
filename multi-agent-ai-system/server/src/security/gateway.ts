@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PermissionResult } from "@anthropic-ai/claude-agent-sdk";
 import type { PendingApproval, RiskClassification } from "../types.js";
 import { recordAuditEvent } from "./auditLog.js";
 
@@ -70,7 +71,7 @@ export class PermissionGateway {
     private readonly onApprovalRequested: (approval: PendingApproval) => void,
   ) {}
 
-  async canUseTool(toolName: string, input: unknown): Promise<{ approved: boolean; reason?: string }> {
+  async canUseTool(toolName: string, input: Record<string, unknown>): Promise<PermissionResult> {
     const risk = classifyRisk(toolName, input);
     await recordAuditEvent({
       timestamp: Date.now(),
@@ -80,7 +81,7 @@ export class PermissionGateway {
     });
 
     if (!risk.requiresApproval) {
-      return { approved: true };
+      return { behavior: "allow" };
     }
 
     const approval: PendingApproval = {
@@ -111,7 +112,7 @@ export class PermissionGateway {
       detail: { approvalId: approval.id, decision },
     });
 
-    return decision ? { approved: true } : { approved: false, reason: "Denied by user via approval gate." };
+    return decision ? { behavior: "allow" } : { behavior: "deny", message: "Denied by user via approval gate." };
   }
 
   resolveApproval(approvalId: string, approved: boolean): boolean {

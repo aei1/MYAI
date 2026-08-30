@@ -43,42 +43,28 @@ export async function* runTask(args: RunTaskArgs): AsyncGenerator<OrchestratorEv
           mcpServers: { "memory-tools": memoryToolServer },
           resume: resumeSdkSessionId,
           permissionMode: "default",
-          canUseTool: async (request: any) => {
-            const toolName: string = request?.tool?.name ?? request?.name ?? "unknown_tool";
-            const input = request?.input ?? request?.arguments ?? {};
-            return gateway.canUseTool(toolName, input);
-          },
+          canUseTool: (toolName, input) => gateway.canUseTool(toolName, input),
         },
       });
 
-      for await (const sdkMessage of stream as AsyncIterable<any>) {
-        if (sdkMessage?.session_id) lastSdkSessionId = sdkMessage.session_id;
+      for await (const sdkMessage of stream) {
+        if ("session_id" in sdkMessage && sdkMessage.session_id) {
+          lastSdkSessionId = sdkMessage.session_id;
+        }
 
-        switch (sdkMessage?.type) {
-          case "text":
-            yield { type: "text", text: sdkMessage.text };
-            break;
-          case "tool_use":
-            yield { type: "tool_use", name: sdkMessage.name, input: sdkMessage.input };
-            break;
-          case "tool_result":
-            yield { type: "tool_result", name: sdkMessage.name, content: sdkMessage.content };
-            break;
-          case "assistant": {
-            const blocks = sdkMessage?.message?.content;
-            if (Array.isArray(blocks)) {
-              for (const block of blocks) {
-                if (block?.type === "text" && typeof block.text === "string") {
-                  yield { type: "text", text: block.text };
-                } else if (block?.type === "tool_use") {
-                  yield { type: "tool_use", name: block.name, input: block.input };
-                }
+        if (sdkMessage.type === "assistant" || sdkMessage.type === "user") {
+          const blocks = sdkMessage.message.content;
+          if (Array.isArray(blocks)) {
+            for (const block of blocks) {
+              if (block?.type === "text" && typeof block.text === "string") {
+                yield { type: "text", text: block.text };
+              } else if (block?.type === "tool_use") {
+                yield { type: "tool_use", name: block.name, input: block.input };
+              } else if (block?.type === "tool_result") {
+                yield { type: "tool_result", name: "tool_result", content: block.content };
               }
             }
-            break;
           }
-          default:
-            break;
         }
       }
 
